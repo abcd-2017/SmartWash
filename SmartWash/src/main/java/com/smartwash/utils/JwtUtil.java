@@ -27,6 +27,10 @@ public class JwtUtil {
     public static final Long ACCESS_TOKEN_TTL = 2 * 60 * 60 * 1000L;
     /** 刷新令牌有效期：7 天 */
     public static final Long REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60 * 1000L; // 7天
+    /** 二次验证（step-up）标记 claim：值为 true 表示该 access token 由近期密码重验签发 */
+    public static final String CLAIM_STEPUP = "su";
+    /** step-up 访问令牌有效期：5 分钟（高敏操作短时效，降低泄露窗口） */
+    public static final Long STEPUP_TOKEN_TTL = 5 * 60 * 1000L;
     private static final String ISSUER = "SmartWash";
     /** JWT 密钥解码后的最小字节数（HmacSHA256 建议 32 字节以上），不足则拒绝启动 */
     private static final int JWT_SECRET_MIN_BYTES = 32;
@@ -109,6 +113,19 @@ public class JwtUtil {
      */
     public String generatorToken(String username) {
         return generatorAccessToken(username);
+    }
+
+    /**
+     * 生成二次验证（step-up）访问令牌：typ=access、有效期 5 分钟、携带 su=true 标记。
+     * 仅用于高敏移动端管理工具（如验证码查询）的近期身份重验，不作为常规会话令牌。
+     *
+     * @param username 用户名（user-{手机号}）
+     * @return step-up 访问令牌
+     */
+    public String generatorStepUpToken(String username) {
+        Map<String, Object> claims = initClaims(username, TOKEN_TYPE_ACCESS, STEPUP_TOKEN_TTL);
+        claims.put(CLAIM_STEPUP, Boolean.TRUE);
+        return Jwts.builder().claims(claims).signWith(key).compact();
     }
 
     /**

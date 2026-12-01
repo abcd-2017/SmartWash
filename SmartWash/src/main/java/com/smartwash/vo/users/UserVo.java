@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class UserVo {
@@ -23,5 +24,8 @@ public class UserVo {
     private String avatar;
 
     private LocalDateTime createdAt;
+
+    /** 已授权的移动端管理权限 code 列表（编辑回显用，未授权为空列表） */
+    private List<String> mobilePerms;
 }
 

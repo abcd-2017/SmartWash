@@ -2165,4 +2165,22 @@ CREATE TABLE `dining_order_invite` (
   UNIQUE KEY `uk_order_inviter_invitee` (`order_id`,`inviter_id`,`invitee_id`),
   KEY `idx_invitee` (`invitee_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='吃啥-点单定向邀请';
+
+-- ----------------------------
+-- Table structure for user_mobile_permissions（用户移动端管理权限授权）
+-- 普通用户账号经超管在后台授权后，可在大屏移动端使用指定的管理小工具（如验证码查询）。
+-- 最小权限模型：按 perm 细分，不复用 roles（roles 是管理端 admin_users 的角色语义）；
+-- 每请求由 CustomUserDetailsService 回查本表重建 authorities，撤销即时生效。
+-- ----------------------------
+DROP TABLE IF EXISTS `user_mobile_permissions`;
+CREATE TABLE `user_mobile_permissions` (
+  `id`          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '授权记录 ID',
+  `user_id`     BIGINT      NOT NULL COMMENT '用户 ID(users.user_id)',
+  `perm`        VARCHAR(64) NOT NULL COMMENT '权限标识（如 captcha:view）',
+  `granted_by`  BIGINT      NULL COMMENT '授权管理员 ID(admin_users.admin_id)',
+  `granted_at`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '授权时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_mobile_perm` (`user_id`,`perm`),
+  KEY `idx_user_mobile_perm_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户移动端管理权限授权';
 SET FOREIGN_KEY_CHECKS = 1;

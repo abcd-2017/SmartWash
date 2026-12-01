@@ -61,6 +61,17 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT uk_user_phone UNIQUE (phone_number)
 );
 
+-- 用户移动端管理权限授权（与 smart_wash.sql 的 user_mobile_permissions 对齐）
+CREATE TABLE IF NOT EXISTS user_mobile_permissions (
+    id          bigint NOT NULL AUTO_INCREMENT,
+    user_id     bigint NOT NULL,
+    perm        varchar(64) NOT NULL,
+    granted_by  bigint DEFAULT NULL,
+    granted_at  datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_user_mobile_perm UNIQUE (user_id, perm)
+);
+
 -- 登录日志表（四端平台标识 + 项目渠道 + 登录结果，与 smart_wash.sql 的 login_log 对齐）
 CREATE TABLE IF NOT EXISTS login_log (
     id           bigint NOT NULL AUTO_INCREMENT,

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartwash.common.DefaultConstant;
 import com.smartwash.common.PaymentStatus;
 import com.smartwash.entity.Schools;
+import com.smartwash.entity.UserMobilePermission;
 import com.smartwash.entity.Users;
 import com.smartwash.config.MinioConfig;
 import com.smartwash.exception.CustomExceptions;
@@ -16,6 +17,7 @@ import com.smartwash.from.users.*;
 import com.smartwash.mapper.OrdersMapper;
 import com.smartwash.mapper.UserCouponMapper;
 import com.smartwash.mapper.UsersMapper;
+import com.smartwash.service.IUserMobilePermissionService;
 import com.smartwash.service.ISchoolsService;
 import com.smartwash.service.IUsersService;
 import com.smartwash.vo.order.OrderStatusCountVo;
@@ -29,6 +31,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -47,6 +50,7 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
     private final MinioConfig minioConfig;
     private final OrdersMapper ordersMapper;
     private final UserCouponMapper userCouponMapper;
+    private final IUserMobilePermissionService userMobilePermissionService;
 
     /**
      * 头像存量值可能是绝对 URL（历史实现把端点拼进了 DB），统一还原对象键后拼当前端点。
@@ -75,11 +79,19 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         Map<Long, Schools> schoolMap = schoolIds.isEmpty() ? Collections.emptyMap()
                 : schoolsService.listByIds(schoolIds).stream().collect(Collectors.toMap(Schools::getSchoolId, Function.identity()));
 
+        // 批量查询本页用户的移动端管理授权，避免逐行查库（编辑回显已授权项）
+        List<Long> userIds = users.stream().map(Users::getUserId).toList();
+        Map<Long, List<String>> mobilePermMap = userMobilePermissionService.listByUserIds(userIds).stream()
+                .collect(Collectors.groupingBy(
+                        UserMobilePermission::getUserId,
+                        Collectors.mapping(UserMobilePermission::getPerm, Collectors.toList())));
+
         usersVoPage.setRecords(users.stream().map(it -> {
             UserVo userVo = new UserVo();
             userVo.setSchools(schoolMap.get(it.getSchoolId()));
             BeanUtils.copyProperties(it, userVo);
             userVo.setAvatar(avatarUrlOf(it.getAvatar()));
+            userVo.setMobilePerms(mobilePermMap.getOrDefault(it.getUserId(), List.of()));
             return userVo;
         }).toList());
 
@@ -129,7 +141,8 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
     }
 
     @Override
-    public Boolean updateUser(UpdateUserFrom usersFrom) {
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean updateUser(UpdateUserFrom usersFrom, Long grantedBy) {
         log.info("更新用户信息, userId: {}", usersFrom.getUserId());
         Users users = getById(usersFrom.getUserId());
         if (users == null) {
@@ -140,14 +153,20 @@ public class UsersServiceImpl extends ServiceImpl<UsersMapper, Users> implements
         if (StringUtils.hasText(usersFrom.getPassword())) {
             users.setPassword(encoder.encode(usersFrom.getPassword()));
         }
+        boolean updated;
         try {
-            return updateById(users);
+            updated = updateById(users);
         } catch (DuplicateKeyException e) {
             // 唯一索引兜底：手机号/学号/校园卡与并发更新撞车时转友好提示，避免裸 500
             // （正常路径已由 Controller 层逐项查重拦截，此处仅覆盖并发窗口，评审报告后端 #29）
             log.warn("更新用户命中唯一索引冲突, userId: {}", usersFrom.getUserId());
             throw new CustomExceptions("保存失败：手机号/学号/校园卡已被其他账号使用");
         }
+        // 移动端管理授权：mobilePerms 非 null 才改动（全量替换，空列表 = 清空全部授权）
+        if (usersFrom.getMobilePerms() != null) {
+            userMobilePermissionService.replacePerms(usersFrom.getUserId(), usersFrom.getMobilePerms(), grantedBy);
+        }
+        return updated;
     }
 
     @Override

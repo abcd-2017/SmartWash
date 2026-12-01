@@ -113,6 +113,20 @@ android {
         compose true
         buildConfig true
     }
+    testOptions {
+        unitTests {
+            // JVM 单测中 android.util.Log 返回默认值而非抛 not mocked（与 feature 模块同口径）
+            returnDefaultValues = true
+            // Robolectric 读取模块 Manifest/资源（FileProvider @xml/file_paths、strings）
+            includeAndroidResources = true
+        }
+    }
+    sourceSets {
+        // lite 变体单测源集（AGP variant test source set）：LiteUpdateViewModel 等 lite 专属类仅在此可见
+        testLite {
+            java.srcDirs = ['src/testLite/java']
+        }
+    }
 }
 
 dependencies {
@@ -129,6 +143,14 @@ dependencies {
     implementation libs.androidx.ui.tooling.preview
     implementation libs.androidx.material3
     testImplementation libs.junit
+    // 单元测试基础设施（全部 variant 的 unit test 共享）：Robolectric 供 Context、Main 调度器注入、
+    // WorkManagerTestInitHelper 造在途任务。与 :feature:update:impl 同口径。
+    testImplementation libs.robolectric
+    testImplementation libs.androidAllInstrumented
+    testImplementation libs.androidx.test.core
+    testImplementation libs.kotlinx.coroutines.test
+    // 版本目录 accessor 对该条目解析为 constraint，故用显式坐标（与 work-runtime 同版本）
+    testImplementation "androidx.work:work-testing:2.10.0"
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core
     androidTestImplementation platform(libs.androidx.compose.bom)
@@ -256,6 +278,9 @@ dependencies {
 
     //积分域实现（扩展提案功能 17）：积分仓库 + 签到有礼页
     fullImplementation project(":feature:points:impl")
+
+    //移动端管理小工具（full 专属）：验证码查询等；lite 不编译本模块，UI 入口只在 full 源集
+    fullImplementation project(":feature:admin:impl")
     //站内信域对外契约（扩展提案 #4）：NoticeRoute + NoticeApi（我的页 / lite 设置页未读角标消费）。
     //两变体共用：lite（吃啥）点单邀请通知需消息中心承接，故保留 implementation。
     implementation project(":feature:notice:api")

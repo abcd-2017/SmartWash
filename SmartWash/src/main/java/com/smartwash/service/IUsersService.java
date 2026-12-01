@@ -15,7 +15,13 @@ public interface IUsersService extends IService<Users> {
 
     Boolean addUsers(AddUserFrom addUsersFrom);
 
-    Boolean updateUser(UpdateUserFrom usersFrom);
+    /**
+     * 更新用户信息；当 {@code usersFrom.mobilePerms} 非 null 时全量替换其移动端管理授权。
+     *
+     * @param usersFrom 更新表单
+     * @param grantedBy 当前操作管理员 ID（写入授权记录；可为 null）
+     */
+    Boolean updateUser(UpdateUserFrom usersFrom, Long grantedBy);
 
     Boolean deleteUsers(String ids);
 

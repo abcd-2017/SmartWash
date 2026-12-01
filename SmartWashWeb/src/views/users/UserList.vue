@@ -188,6 +188,24 @@
             show-password
           />
         </el-form-item>
+
+        <!-- 移动管理授权：仅超管可见（后端同样门禁，双重防提权）；
+             非超管提交时剥离该字段，避免把「未改动」误判为「变更授权」触发提权校验 -->
+        <el-form-item v-if="dialogType === 'edit' && isSuperAdmin" label="移动管理权限">
+          <el-select
+            v-model="tempUser.mobilePerms"
+            multiple
+            clearable
+            placeholder="不选则无任何移动管理权限"
+          >
+            <el-option
+              v-for="perm in mobileAdminPermOptions"
+              :key="perm.value"
+              :label="perm.label"
+              :value="perm.value"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
 
       <template #footer>
@@ -200,7 +218,7 @@
 
 <script setup>
 import { friendlyErrorMessage } from '@/utils/errors';
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { getUserList, addUser, updateUser, deleteUser } from '@/api/user';
 import { schoolOptionsCache } from '@/utils/optionCache';
@@ -208,10 +226,18 @@ import { formatAmount, formatTime } from '@/utils/format';
 import { useTableList } from '@/composables/useTableList';
 import { useConfirm } from '@/composables/useConfirm';
 import { passwordLengthRule } from '@/utils/validators';
+import { MOBILE_ADMIN_PERM_OPTIONS } from '@/constants/dict';
+import { useAuthStore } from '@/stores/auth';
 import logger from '@/utils/logger';
 import { useTableA11y } from '@/composables/useTableA11y';
 
 const tableRef = ref(null);
+
+const authStore = useAuthStore();
+
+// 移动管理授权仅超管可操作（与后端 isSuperAdmin 门禁同口径：roles.role_name=root）
+const isSuperAdmin = computed(() => authStore.role === 'root');
+const mobileAdminPermOptions = MOBILE_ADMIN_PERM_OPTIONS;
 
 const { captionId, onSortChange } = useTableA11y('user-list', tableRef);
 
@@ -269,6 +295,7 @@ const tempUser = reactive({
   campusCard: '',
   password: '',
   balance: 0,
+  mobilePerms: [],
 });
 
 const rules = reactive({
@@ -326,6 +353,7 @@ const handleCreate = () => {
     campusCard: '',
     password: '',
     balance: 0,
+    mobilePerms: [],
   });
 };
 
@@ -336,6 +364,7 @@ const handleEdit = (row) => {
     ...row,
     schoolId: row.schools?.schoolId,
     password: '',
+    mobilePerms: [...(row.mobilePerms || [])],
   });
 };
 
@@ -356,8 +385,13 @@ const submitForm = async () => {
       if (!confirmed) return;
     }
 
+    // 非超管剥离移动授权字段：后端仅超管可变更，避免「未改动」被当成变更而拒绝
+    const payload = { ...tempUser };
+    if (!isSuperAdmin.value) {
+      delete payload.mobilePerms;
+    }
     if (dialogType.value === 'create') {
-      await addUser(tempUser);
+      await addUser(payload);
       ElMessage.success('新增成功');
       // 写操作留痕对齐其他页（成功 info / 失败 error）；手机号等敏感字段不入日志
       logger.info(
@@ -366,7 +400,7 @@ const submitForm = async () => {
         `schoolId=${tempUser.schoolId}`
       );
     } else {
-      await updateUser(tempUser);
+      await updateUser(payload);
       ElMessage.success('修改成功');
       logger.info('修改学生成功', `userId=${tempUser.userId}`);
     }
