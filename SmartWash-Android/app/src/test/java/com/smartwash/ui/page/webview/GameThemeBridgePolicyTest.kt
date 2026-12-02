@@ -11,6 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * 游戏 H5 深色主题桥 JVM 单测（锚点）：
@@ -18,6 +21,8 @@ import org.junit.Test
  * - 白名单外来源 getTheme 返回空串（WebViewPage 通用容器，桥不对第三方 H5 生效）；
  * - 主题模式解析（getTheme 模式 / 推送解析值）与推送脚本锚点。
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class GameThemeBridgePolicyTest {
 
     // ---------- hostOf：URL → 归一化 host ----------
