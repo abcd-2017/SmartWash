@@ -143,7 +143,10 @@
             {{ formatTime(row._isVendor ? row._latestUpdatedAt : row.updatedAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="240" fixed="right">
+        <!-- class-name 承载操作列按钮组的 flex 间距规则（见 pages.css .col-actions）：
+             直接相邻的 .el-button + .el-button 会被 el-tooltip 的 span 包裹打断，
+             导致「编辑/测试/停用」零间距粘连（实测 1440~480 视口均复现） -->
+        <el-table-column label="操作" width="260" fixed="right" class-name="col-actions">
           <template #default="{ row }">
             <!-- 厂商父节点为分组行，不提供行级操作 -->
             <template v-if="!row._isVendor">

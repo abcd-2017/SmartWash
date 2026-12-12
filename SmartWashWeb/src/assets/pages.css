@@ -106,6 +106,16 @@
   display: none;
 }
 
+/* 表格操作列（el-table-column class-name="col-actions"）：按钮组统一间距并允许换行。
+   相邻兄弟选择器 .el-button + .el-button 会被 el-tooltip 的 span 包裹打断，
+   使部分按钮退回零间距粘连；flex gap 对任意嵌套结构都成立，宽度不足时换行兜底 */
+.table-card .el-table .col-actions .cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* 列表加载失败占位 — 与「暂无数据」空态区分，居中提示 + 重试入口（W-E3） */
 .table-card .list-error {
   display: flex;
