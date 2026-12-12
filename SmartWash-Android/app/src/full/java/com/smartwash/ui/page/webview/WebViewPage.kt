@@ -1,6 +1,5 @@
 package com.smartwash.ui.page.webview
 
-import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import com.smartwash.common.ui.theme.AppColors
 import com.smartwash.common.ui.webview.GameChrome
 import com.smartwash.common.ui.webview.GameThemeBridgePolicy
 import com.smartwash.common.ui.webview.SmartWashWebView
+import com.smartwash.common.utils.AppLogger
 import com.smartwash.di.GameBridgeEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 
@@ -61,12 +61,15 @@ fun WebViewPage(
                 )
             }
             val context = LocalContext.current
+            // EntryPoint 安装在 SingletonComponent，必须用 fromApplication 取用
             val gameBridgeApi = remember {
                 runCatching {
-                    EntryPointAccessors.fromActivity(
-                        context as Activity,
+                    EntryPointAccessors.fromApplication(
+                        context.applicationContext,
                         GameBridgeEntryPoint::class.java,
                     ).gameBridgeApi()
+                }.onFailure {
+                    AppLogger.warn("WebViewPage", "游戏桥 API 取用失败", it)
                 }.getOrNull()
             }
             SmartWashWebView(

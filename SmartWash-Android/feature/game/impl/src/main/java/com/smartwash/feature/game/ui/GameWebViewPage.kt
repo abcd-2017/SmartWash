@@ -28,6 +28,7 @@ import com.smartwash.common.ui.theme.AppColors
 import com.smartwash.common.ui.webview.GameChrome
 import com.smartwash.common.ui.webview.GameThemeBridgePolicy
 import com.smartwash.common.ui.webview.SmartWashWebView
+import com.smartwash.common.utils.AppLogger
 import com.smartwash.common.utils.pressable
 import com.smartwash.feature.game.R
 import com.smartwash.feature.game.di.GameBridgeEntryPoint
@@ -96,12 +97,17 @@ fun GameWebViewPage(
             )
         }
         val context = LocalContext.current
+        // EntryPoint 安装在 SingletonComponent，必须用 fromApplication 取用；
+        // 用 fromActivity（ActivityComponent）会运行期抛异常并被下方 onFailure 留痕
         val gameBridgeApi = remember {
             runCatching {
-                EntryPointAccessors.fromActivity(
-                    context as android.app.Activity,
+                EntryPointAccessors.fromApplication(
+                    context.applicationContext,
                     GameBridgeEntryPoint::class.java,
                 ).gameBridgeApi()
+            }.onFailure {
+                // 取用失败必须留痕：桥数据方法会因此静默回调「桥未就绪」，日志是唯一线索
+                AppLogger.warn("GameWebViewPage", "游戏桥 API 取用失败", it)
             }.getOrNull()
         }
         SmartWashWebView(
