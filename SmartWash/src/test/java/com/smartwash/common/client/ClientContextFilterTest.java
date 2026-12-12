@@ -2,6 +2,7 @@ package com.smartwash.common.client;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -64,5 +65,28 @@ class ClientContextFilterTest {
 
         filter.doFilter(request, response, chain);
         assertNull(ClientContextHolder.get());
+    }
+
+    @Test
+    @DisplayName("归因四元组写入 MDC（含项目渠道），请求结束一并清理")
+    void doFilter_writesAttributionIntoMdc() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(ClientContext.HEADER_PLATFORM, "android");
+        request.addHeader(ClientContext.HEADER_APP_CHANNEL, "lite");
+        request.addHeader(ClientContext.HEADER_APP_VERSION, "1.2.3");
+        request.addHeader(ClientContext.HEADER_NETWORK_TYPE, "wifi");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        FilterChain chain = (req, res) -> {
+            assertEquals("android", MDC.get(ClientContextHolder.MDC_PLATFORM));
+            assertEquals("lite", MDC.get(ClientContextHolder.MDC_APP_CHANNEL));
+            assertEquals("1.2.3", MDC.get(ClientContextHolder.MDC_APP_VERSION));
+            assertEquals("wifi", MDC.get(ClientContextHolder.MDC_NETWORK_TYPE));
+        };
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(MDC.get(ClientContextHolder.MDC_APP_CHANNEL), "请求结束后必须清理 MDC，防线程复用串扰");
+        assertNull(MDC.get(ClientContextHolder.MDC_PLATFORM));
     }
 }

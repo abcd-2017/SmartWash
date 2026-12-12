@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -15,7 +16,12 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 请求出入日志过滤器：请求完成时打一条单行日志，内容仅含 method、path、status、耗时、userId。
+ * 请求出入日志过滤器：请求完成时打一条单行日志，内容含 method、path、status、耗时、userId、端别。
+ *
+ * <p><b>端别/变体/版本/网络</b>不在此行内重复：由 logback pattern 的
+ * {@code %X{client_platform}/%X{client_app_channel}/%X{client_app_version}/%X{client_network_type}}
+ * 统一输出（MDC 由 {@link com.smartwash.common.client.ClientContextFilter} 写入），
+ * 使所有日志（含异常栈、业务 warn）都自动携带来源归因；本行只补充 SecurityContext 可判的端别。
  *
  * <p><b>级别策略</b>：常规出入日志打 <b>INFO</b>——沿用既有任务约定（前版 AccessLogFilter
  * 即每请求一条 INFO 单行审计日志，为 INFO 高频的既定例外），日志量以「每请求恰好一行 +
@@ -80,7 +86,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
     }
 
     /**
-     * 拼装单行日志内容：method path?query status 耗时 userId。
+     * 拼装单行日志内容：method path?query status 耗时 userId 端别。
      * query 串先脱敏（敏感参数值掩码），只打摘要、不打请求体。
      */
     private String buildLogMessage(HttpServletRequest request, HttpServletResponse response, long costMs) {
@@ -94,7 +100,26 @@ public class AccessLogFilter extends OncePerRequestFilter {
                 + " " + path
                 + " status=" + response.getStatus()
                 + " 耗时=" + costMs + "ms"
-                + " userId=" + resolveUserId();
+                + " userId=" + resolveUserId()
+                + " 端别=" + resolveClientType();
+    }
+
+    /**
+     * 取端别：管理端(admin)/用户端(user)/公开(public)。
+     * 依据 SecurityContext 中的角色判定，与 URL 前缀语义一致（/admin/** vs /web/**）；
+     * 未认证或主体非 LoginUser 记 public。仅作日志归因，不参与鉴权。
+     */
+    private String resolveClientType() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof LoginUser)) {
+            return "public";
+        }
+        for (GrantedAuthority authority : authentication.getAuthorities()) {
+            if ("ROLE_ADMIN".equals(authority.getAuthority())) {
+                return "admin";
+            }
+        }
+        return "user";
     }
 
     /**
