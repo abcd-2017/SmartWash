@@ -185,8 +185,12 @@
         >
           <template #default="{ row }">{{ formatTime(row.updatedAt || row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
+            <!-- Web 侧试玩：未上传成功（无 url）的行禁用；内嵌被拒时可在预览弹窗内新窗口打开 -->
+            <el-button link size="small" :disabled="!row.url" @click="handlePreview(row)">
+              预览
+            </el-button>
             <el-button link size="small" @click="handleEdit(row)">编辑</el-button>
             <el-button
               link
@@ -538,6 +542,9 @@
     <!-- 批量导入弹窗：选父目录 → 预检 → 串行上传（规范校验/README 解析与单目录导入同源） -->
     <BatchUploadDialog v-model="batchDialogVisible" @success="fetchData" />
 
+    <!-- 游戏预览弹窗：内嵌移动视口试玩，未下发也能预览（公开直链）；外链兜底新窗口 -->
+    <GamePreviewDialog v-model="previewVisible" :game="previewGame" />
+
     <!-- 编辑弹窗（元数据 + 可选更换游戏包；gameKey/来源不可改，方案 §五） -->
     <el-dialog
       title="编辑游戏"
@@ -741,6 +748,7 @@ import logger from '@/utils/logger';
 import { useTableList } from '@/composables/useTableList';
 import { useConfirm } from '@/composables/useConfirm';
 import BatchUploadDialog from './components/BatchUploadDialog.vue';
+import GamePreviewDialog from './components/GamePreviewDialog.vue';
 import { relSegs, inspectGameDir, parseGameReadme, GAME_KEY_PATTERN } from './gameDirectory';
 import {
   MAX_IMPORT_FILE_SIZE,
@@ -1367,6 +1375,21 @@ const handleOpenBatchUpload = () => {
   if (uploading.value) return;
   uploadDialogVisible.value = false;
   batchDialogVisible.value = true;
+};
+
+// ---------- 游戏预览（Web 侧试玩，免真机验证） ----------
+// 预览依赖列表行自带的 url（MinIO 公开直链，未下发也可玩），无需额外接口；
+// 无 url 的行按钮已禁用，这里再兜底一次避免空预览
+const previewVisible = ref(false);
+const previewGame = ref(null);
+
+const handlePreview = (row) => {
+  if (!row.url) {
+    ElMessage.error('该游戏暂无可玩地址，请重新上传游戏包后再预览');
+    return;
+  }
+  previewGame.value = row;
+  previewVisible.value = true;
 };
 
 const handleToggleEnabled = async (row) => {
