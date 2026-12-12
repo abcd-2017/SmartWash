@@ -97,7 +97,9 @@
         <el-table-column prop="updatedAt" label="更新时间" min-width="180" sortable>
           <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
+        <!-- 3 个按钮（编辑/激活/退役，link small 约 40px）：原 120 宽仅容 2 个，
+             非激活态必折行（Playwright 1366 视口实测复现），加宽到 180 -->
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button link size="small" @click="handleEdit(row)">编辑</el-button>
             <el-button
