@@ -11,6 +11,13 @@ const PLATFORM = 'web';
 // 应用版本：优先构建时环境变量 VITE_APP_VERSION（发版可覆盖），否则取 package.json 的 version
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || pkg.version || 'unknown';
 
+// 网络类型（对齐后端 X-Network-Type 合法集 wifi/cellular/none）：
+// 浏览器无精确网络类型 API（navigator.connection 为实验特性、兼容性差），以在线态粗分，
+// 与安卓 NetworkType / 鸿蒙 connection 的取值口径保持一致
+function getNetworkType() {
+  return navigator.onLine ? 'wifi' : 'none';
+}
+
 // baseURL 从环境变量读取：开发环境为 /api（走 vite 代理转发），
 // 生产环境由 .env.production 注入完整地址；生产建议改用 Nginx 反代 + HTTPS 域名
 const baseURL = __SMART_WASH_BASE_URL__ || import.meta.env.VITE_BASE_URL || '/api';
@@ -41,6 +48,12 @@ export const envelopeHttp = axios.create({
     'X-Platform': PLATFORM,
     'X-App-Version': APP_VERSION,
   },
+});
+
+// 公开信封实例也补网络类型（动态值无法在静态 headers 表达），与主实例归因口径一致
+envelopeHttp.interceptors.request.use((config) => {
+  config.headers['X-Network-Type'] = getNetworkType();
+  return config;
 });
 
 // 从登录态 store 获取 token；pinia 未激活的极端场景（如单测环境）回退读持久化层
@@ -161,6 +174,7 @@ http.interceptors.request.use(
     // 后端据此做登录/注册留痕与分端统计
     config.headers['X-Platform'] = PLATFORM;
     config.headers['X-App-Version'] = APP_VERSION;
+    config.headers['X-Network-Type'] = getNetworkType();
     // 统一附加认证头，token 从登录态 store 读取
     const token = getToken();
     if (token) {

@@ -387,6 +387,18 @@ const routes = [
         },
       },
       {
+        // 运行日志：读 logback 落盘文件在线排障（按天滚动，不上 ELK），只读列表
+        path: '/system-logs',
+        name: 'SystemLogList',
+        component: () => import('@/views/system/SystemLogList.vue'),
+        meta: {
+          title: '运行日志',
+          showInMenu: true,
+          icon: 'Monitor',
+          requiresAuth: true,
+        },
+      },
+      {
         // 演示工具：验证码查询，仅供演示环境快速取码，生产应考虑下线
         path: '/captcha',
         name: 'CaptchaQuery',

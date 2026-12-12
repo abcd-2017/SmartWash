@@ -109,6 +109,8 @@ import {
   // 系统与安全
   Lock,
   DocumentChecked,
+  // 运行日志
+  Monitor,
   // 消息中心（站内信）
   Bell,
   // 吃啥
@@ -168,6 +170,8 @@ const iconRegistry = {
   VideoPlay: markRaw(VideoPlay),
   Lock: markRaw(Lock),
   DocumentChecked: markRaw(DocumentChecked),
+  // 运行日志
+  Monitor: markRaw(Monitor),
   Bell: markRaw(Bell),
   Food: markRaw(Food),
   Dish: markRaw(Dish),
@@ -228,7 +232,15 @@ const MENU_GROUP_CONFIG = [
   {
     title: '系统与安全',
     icon: 'Lock',
-    paths: ['/roles', '/adminUsers', '/audit-logs', '/login-logs', '/captcha', '/sysconfig'],
+    paths: [
+      '/roles',
+      '/adminUsers',
+      '/audit-logs',
+      '/login-logs',
+      '/system-logs',
+      '/captcha',
+      '/sysconfig',
+    ],
   },
   // 站内信为触达类工具，独立成组（不并入业务管理，避免与订单/支付混排）
   { title: '消息中心', icon: 'Bell', paths: ['/notices'] },

@@ -102,6 +102,12 @@
         // （SDK d.ts @permission 注释 + 官方权限列表确认，调研候选 2 / healthy-life-arkts 实践同款）。
         "name": "ohos.permission.PUBLISH_AGENT_REMINDER",
         "reason": "$string:reminder_agent_reason"
+      },
+      {
+        // 运行日志归因：读取当前网络类型（wifi/cellular）写入 X-Network-Type 请求头。
+        // system_grant 普通权限，静态声明即可免弹窗；只读网络类型，不读 SSID/BSSID，无需定位权限。
+        "name": "ohos.permission.GET_NETWORK_INFO",
+        "reason": "$string:network_info_reason"
       }
     ]
   }
