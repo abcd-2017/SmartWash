@@ -15,6 +15,8 @@ public final class ClientContextHolder {
 
     /** MDC key：平台标识（logback pattern 可用 %X{client_platform} 引用） */
     public static final String MDC_PLATFORM = "client_platform";
+    /** MDC key：项目渠道/变体（full/lite，logback pattern 可用 %X{client_app_channel} 引用） */
+    public static final String MDC_APP_CHANNEL = "client_app_channel";
     /** MDC key：App 版本号 */
     public static final String MDC_APP_VERSION = "client_app_version";
     /** MDC key：网络类型 */
@@ -35,6 +37,7 @@ public final class ClientContextHolder {
             return;
         }
         MDC.put(MDC_PLATFORM, context.getPlatform());
+        MDC.put(MDC_APP_CHANNEL, context.getAppChannel());
         // MDC 值不允许 null，统一以空串占位（仅用于日志展示，不参与业务）
         MDC.put(MDC_APP_VERSION, context.getAppVersion() == null ? "" : context.getAppVersion());
         MDC.put(MDC_NETWORK_TYPE, context.getNetworkType());
@@ -57,6 +60,7 @@ public final class ClientContextHolder {
 
     private static void removeMdc() {
         MDC.remove(MDC_PLATFORM);
+        MDC.remove(MDC_APP_CHANNEL);
         MDC.remove(MDC_APP_VERSION);
         MDC.remove(MDC_NETWORK_TYPE);
     }

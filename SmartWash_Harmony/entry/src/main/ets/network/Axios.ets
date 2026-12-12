@@ -25,6 +25,7 @@ import { CommonConstants } from '../constant/CommonConstants'
 import { BaseResponse } from './BaseResponse'
 import BuildProfile from 'entry/BuildProfile'
 import { resString } from '../utils/ResourceString'
+import { buildClientHeaders } from './ClientHeaders'
 
 /**
  * 服务端地址配置（差异分析 01 §3.3 环境红线修复）：
@@ -212,9 +213,12 @@ async function doRefreshTokens(): Promise<boolean> {
       return false
     }
     const body: RefreshTokenRequest = { refreshToken: refreshToken }
+    // 续签请求同样带归因头（与主 instance 一致），保证后端日志/登录日志能识别鸿蒙来源
+    const headers = await buildClientHeaders()
+    headers['Content-Type'] = 'application/json;charset=utf-8'
     const response: AxiosResponse<BaseResponse<TokenPairVo>> =
       await refreshInstance.post<TokenPairVo, AxiosResponse<BaseResponse<TokenPairVo>>>(
-        REFRESH_ENDPOINT, body)
+        REFRESH_ENDPOINT, body, { headers })
     // 刷新端点任何失败都是业务码 401 信封（HTTP 200 携带），非 200 一律按失败处理
     if (response.data.code !== BUSINESS_SUCCESS_CODE) {
       logger.warn("axios", "token 续签失败（业务码非 200）")
@@ -352,6 +356,12 @@ async function handleUnauthorizedError(error: AxiosError): Promise<AxiosResponse
 
 //请求前拦截器：/web 前缀接口注入 Bearer Token（公开路径白名单除外，见 PublicPaths）
 instance.interceptors.request.use(async (config: InternalAxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
+  // 统一客户端归因头（ADR-0011，对齐安卓 RequestInterceptor）：含公开接口在内的所有请求都带，
+  // 后端据此区分端别/版本/网络，避免日志与登录日志里鸿蒙来源落成 unknown。
+  const clientHeaders = await buildClientHeaders()
+  config.headers['X-Platform'] = clientHeaders['X-Platform']
+  config.headers['X-App-Version'] = clientHeaders['X-App-Version']
+  config.headers['X-Network-Type'] = clientHeaders['X-Network-Type']
   // 公开接口（后端 SecurityConfig permitAll 段，清单见 PublicPaths）：不带 token，
   // 也不因本地无 token 而拦截——未登录用户同样能拉取启动配置、洗衣项目列表等只读数据。
   // 语义对齐 Android：@RequireAuthorization 未标注的方法不注入 token。

@@ -5257,6 +5257,10 @@
       "value": "用于读取设备姿态，支撑实验舱掌上星图转动手机环顾夜空"
     },
     {
+      "name": "network_info_reason",
+      "value": "用于识别当前网络类型（Wi-Fi/蜂窝），在运行日志中标注请求来源网络"
+    },
+    {
       "name": "widget_order_display_name",
       "value": "洗衣进度"
     },
