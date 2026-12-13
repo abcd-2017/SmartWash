@@ -924,3 +924,19 @@ export const LOGIN_APP_CHANNEL_OPTIONS = Object.entries(LOGIN_APP_CHANNEL_TEXT).
 );
 
 export const loginAppChannelText = (channel) => LOGIN_APP_CHANNEL_TEXT[channel] || channel || '-';
+
+// ---------- 移动端管理权限（与后端 MobileAdminPerm 枚举对齐） ----------
+// 仅超级管理员（roles.role_name=root）可在「学生管理」编辑弹窗授权；
+// 后端对非超管提交一律拒绝，前端隐藏入口只是体验层控制。
+
+export const MOBILE_ADMIN_PERM_TEXT = {
+  'captcha:view': '验证码查询（高敏，使用需二次验证）',
+};
+
+/** 授权下拉选项（与后端白名单同源；后端新增权限时此处同步补一项） */
+export const MOBILE_ADMIN_PERM_OPTIONS = Object.entries(MOBILE_ADMIN_PERM_TEXT).map(
+  ([value, label]) => ({
+    value,
+    label,
+  })
+);

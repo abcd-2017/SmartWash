@@ -65,6 +65,21 @@ class ResponseInterceptor @Inject constructor(
                 return recoverFromUnauthorized(chain, request, response, url)
             }
 
+            // HTTP 403：无权限/需二次验证。与 401 不同，不清会话、不续签——
+            // 由后端message 承载具体语义（如「查看验证码需要先验证身份」），转译给页面
+            if (response.code == 403) {
+                val body = response.peekBody(MAX_PEEK_BYTES).string()
+                val message = runCatching {
+                    GSON.fromJson(body, ApiResult::class.java)?.message
+                }.getOrNull()
+                AppLogger.warn(TAG, "Response: ${request.method} $url — HTTP 403 无权限")
+                response.close()
+                throw NetworkException(
+                    message?.takeIf { it.isNotBlank() } ?: "无权限访问",
+                    R.string.error_forbidden,
+                )
+            }
+
             if (!response.isSuccessful) {
                 AppLogger.warn(TAG, "Response: ${request.method} $url — HTTP ${response.code}")
                 response.close()
@@ -80,6 +95,16 @@ class ResponseInterceptor @Inject constructor(
                         HttpStatusCode.Unauthorized.code -> {
                             AppLogger.warn(TAG, "Response: ${request.method} $url — 业务码 401 登录失效")
                             return recoverFromUnauthorized(chain, request, response, url)
+                        }
+                        HttpStatusCode.Forbidden.code -> {
+                            // 业务码 403（管理小工具：无权限/需重新验证）——与 401 区分，
+                            // 不清会话、不续签，语义交页面（如回到二次验证卡）
+                            AppLogger.warn(TAG, "Response: ${request.method} $url — 业务码 403 无权限")
+                            response.close()
+                            throw NetworkException(
+                                resolveBusinessErrorMessage(responseData.message, responseData.data),
+                                R.string.error_forbidden,
+                            )
                         }
                         HttpStatusCode.Fail.code -> {
                             AppLogger.warn(TAG, "Response: ${request.method} $url — 业务错误: ${responseData.message}")

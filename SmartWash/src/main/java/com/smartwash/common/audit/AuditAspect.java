@@ -1,5 +1,6 @@
 package com.smartwash.common.audit;
 
+import com.smartwash.common.DefaultConstant;
 import com.smartwash.common.Result;
 import com.smartwash.common.ResultCodeEnum;
 import com.smartwash.toolbox.toolkit.ClientIpUtil;
@@ -119,12 +120,22 @@ public class AuditAspect {
         }
     }
 
-    /** 当前登录管理员用户名；匿名/非 LoginUser 主体安全退化 */
+    /**
+     * 当前登录操作人；匿名/非 LoginUser 主体安全退化。
+     * 普通用户 LoginUser.username 为 null（手机号在 phoneNumber），回退为 user-{手机号}，
+     * 避免移动端管理小工具的用户操作全部记成 unknown。
+     */
     private String currentAdminUsername() {
         try {
             var principal = securityUtil.getCurrentUser();
             if (principal instanceof LoginUser loginUser) {
-                return loginUser.getUsername();
+                if (loginUser.getUsername() != null) {
+                    return loginUser.getUsername();
+                }
+                if (loginUser.getPhoneNumber() != null) {
+                    return DefaultConstant.USER_LOGIN_TYPE + "-" + loginUser.getPhoneNumber();
+                }
+                return null;
             }
             if (principal != null && principal.getUsername() != null) {
                 return principal.getUsername();

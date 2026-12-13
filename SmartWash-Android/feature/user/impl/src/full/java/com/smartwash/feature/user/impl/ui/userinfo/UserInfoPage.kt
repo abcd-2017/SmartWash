@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
@@ -95,6 +96,7 @@ import com.smartwash.common.utils.model.RequestState
 import com.smartwash.common.utils.motionSpec
 import com.smartwash.common.utils.pressable
 import com.smartwash.common.utils.rememberDebouncedClick
+import com.smartwash.feature.admin.api.AdminRoute
 import com.smartwash.feature.coupon.api.CouponRoute
 import com.smartwash.feature.notice.api.NoticeRoute
 import com.smartwash.feature.order.api.OrderRoute
@@ -577,6 +579,24 @@ fun UserInfoPage(
                                     }
                                 },
                                 onClick = { navController.navigate(NoticeRoute.Inbox) }
+                            )
+                            HorizontalDivider(color = AppColors.colorScheme.hairline, thickness = 0.5.dp)
+                            // 管理小工具（full 专属）：跨域经 admin-api 的 AdminRoute（impl → 他人 api 合法），
+                            // 青容器 = 账户/安全语义（规范 §3.2 六色浅底）；无权限时页面内给空态
+                            SettingRow(
+                                icon = Icons.Default.Lock,
+                                containerColor = AppColors.colorScheme.iconContainerTeal,
+                                iconForegroundColor = AppColors.colorScheme.iconForegroundTeal,
+                                label = stringResource(R.string.admin_entry),
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = AppColors.colorScheme.textTertiary
+                                    )
+                                },
+                                onClick = { navController.navigate(AdminRoute.Home) }
                             )
                             HorizontalDivider(color = AppColors.colorScheme.hairline, thickness = 0.5.dp)
                             SettingRow(

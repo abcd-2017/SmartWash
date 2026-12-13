@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -57,7 +58,8 @@ sealed interface LiteUpdateState {
  * 与 full 的差异：
  * - 无「自动更新」开关（lite 不注册 UpdateInitTask，无静默检查）；
  * - 无「不再提醒此版本」（手动检查如实提示）；
- * - 无「后台下载」最小化（下载进度直接体现在设置页行内，完成后弹安装确认）。
+ * - 有「后台下载」：下载中可最小化，进度转设置页行内 + 系统通知，完成后回弹安装窗；
+ * - 在途任务复用：同版本下载进行中再次触发不重复入队，再次点「检查更新」直接恢复进度。
  */
 @HiltViewModel
 class LiteUpdateViewModel @Inject constructor(
@@ -67,6 +69,13 @@ class LiteUpdateViewModel @Inject constructor(
 
     private val _state = MutableStateFlow<LiteUpdateState>(LiteUpdateState.Idle)
     val state: StateFlow<LiteUpdateState> = _state.asStateFlow()
+
+    /**
+     * 后台下载标记：为 true 时进度窗隐藏、下载继续（进度体现在设置页行内与系统通知），
+     * 完成/失败/取消时复位让完成/错误窗正常回弹。
+     */
+    private val _backgroundDownload = MutableStateFlow(false)
+    val backgroundDownload: StateFlow<Boolean> = _backgroundDownload.asStateFlow()
 
     /** 当前版本名（设置页副标题与检查失败提示用） */
     val currentVersionName: String = repository.getCurrentVersionName()
@@ -83,9 +92,12 @@ class LiteUpdateViewModel @Inject constructor(
     /**
      * 手动检查更新：拉最新版本 → 有新版进 [LiteUpdateState.UpdateAvailable]，
      * 否则 [LiteUpdateState.LatestVersion]。失败进 [LiteUpdateState.Error]（页面 Toast）。
+     *
+     * 若已有同版本下载在途（含用户「后台下载」后），直接恢复进度，不重新检查/重下。
      */
     fun checkForUpdate(workManager: WorkManager) {
         if (checking) return
+        if (resumeInFlightDownload(workManager)) return
         checking = true
         _state.value = LiteUpdateState.Checking
         viewModelScope.launch {
@@ -144,9 +156,38 @@ class LiteUpdateViewModel @Inject constructor(
         }
     }
 
+    /** 最小化下载弹窗转后台下载（下载不中断，进度由设置页行内与系统通知承接） */
+    fun minimizeDownload() {
+        _backgroundDownload.value = true
+    }
+
+    /** 下载完成回调（复位后台标记，完成窗正常回弹） */
+    fun onDownloadComplete(file: File) {
+        _backgroundDownload.value = false
+        _state.value = LiteUpdateState.Downloaded(file)
+    }
+
+    /** 下载失败回调（复位后台标记，错误窗含重试正常回弹） */
+    fun onDownloadFailed(message: String) {
+        _backgroundDownload.value = false
+        _state.value = LiteUpdateState.Error(message)
+    }
+
     /** 入队下载并挂进度监听（WorkManager 唯一任务名按 versionCode，同版本复用） */
     private fun enqueueDownload(workManager: WorkManager, downloadUrl: String, version: AppVersionVo) {
-        val uniqueName = "apk_download_${version.versionCode}"
+        val uniqueName = uniqueWorkName(version.versionCode)
+
+        // 复用：同版本任务在进行中 → 复用其 workId 挂监听，不重复入队
+        inFlightWorkId(workManager, uniqueName)?.let { workId ->
+            AppLogger.info(TAG, "同版本下载任务已存在（state 在进行中），复用不重下：$uniqueName")
+            downloadWorkId = workId
+            // 已有监听在跑（如后台下载期间）则不重复挂，避免同一 workId 双通道更新状态
+            if (downloadWorkId != workId) {
+                observeProgress(workManager, UUID.fromString(workId))
+            }
+            return
+        }
+
         val request = OneTimeWorkRequestBuilder<ApkDownloadWorker>()
             .setInputData(
                 workDataOf(
@@ -160,13 +201,51 @@ class LiteUpdateViewModel @Inject constructor(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             )
             .build()
-        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
         downloadWorkId = request.id.toString()
         observeProgress(workManager, request.id)
     }
 
-    /** 监听下载进度：RUNNING → Downloading；SUCCEEDED → Downloaded；FAILED → Error */
-    private fun observeProgress(workManager: WorkManager, workId: java.util.UUID) {
+    /**
+     * 恢复在途下载：同版本任务在进行中时直接挂监听并回到 [LiteUpdateState.Downloading]，
+     * 同时清除后台标记让进度窗重新可见。无在途任务返回 false（调用方继续正常检查）。
+     */
+    private fun resumeInFlightDownload(workManager: WorkManager): Boolean {
+        val version = latestVersion ?: return false
+        val workId = inFlightWorkId(workManager, uniqueWorkName(version.versionCode)) ?: return false
+        AppLogger.info(TAG, "检测到在途下载任务，恢复进度：workId=$workId")
+        downloadWorkId = workId
+        _backgroundDownload.value = false
+        // 保留后台期间已收到的进度，避免恢复瞬间闪回 0%
+        val current = _state.value as? LiteUpdateState.Downloading
+        _state.value = LiteUpdateState.Downloading(
+            current?.progress ?: 0,
+            current?.downloadedBytes ?: 0L,
+            current?.totalBytes ?: 0L,
+        )
+        if (downloadWorkId != workId) {
+            observeProgress(workManager, UUID.fromString(workId))
+        }
+        return true
+    }
+
+    /** 同版本唯一任务名（与 [enqueueDownload] 入队、full 的 scheduleApkDownload 同口径） */
+    private fun uniqueWorkName(versionCode: Int): String = "apk_download_$versionCode"
+
+    /** 同版本任务是否在进行中（排队/运行/阻塞）；终态或不存在返回 null */
+    private fun inFlightWorkId(workManager: WorkManager, uniqueName: String): String? {
+        val info = runCatching {
+            workManager.getWorkInfosForUniqueWork(uniqueName).get().firstOrNull()
+        }.getOrNull() ?: return null
+        return when (info.state) {
+            WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED ->
+                info.id.toString()
+            else -> null
+        }
+    }
+
+    /** 监听下载进度：RUNNING → Downloading；SUCCEEDED → Downloaded；FAILED → Error；CANCELLED → Idle */
+    private fun observeProgress(workManager: WorkManager, workId: UUID) {
         viewModelScope.launch {
             workManager.getWorkInfoByIdFlow(workId).collect { workInfo ->
                 when (workInfo?.state) {
@@ -180,20 +259,21 @@ class LiteUpdateViewModel @Inject constructor(
                     WorkInfo.State.SUCCEEDED -> {
                         val apkPath = workInfo.outputData.getString(ApkDownloadWorker.KEY_APK_PATH)
                         if (apkPath != null) {
-                            _state.value = LiteUpdateState.Downloaded(File(apkPath))
+                            onDownloadComplete(File(apkPath))
                         } else {
-                            _state.value = LiteUpdateState.Error("下载完成但安装包路径缺失")
+                            onDownloadFailed("下载完成但安装包路径缺失")
                         }
                         downloadWorkId = null
                     }
 
                     WorkInfo.State.FAILED -> {
                         val error = workInfo.outputData.getString(ApkDownloadWorker.KEY_ERROR)
-                        _state.value = LiteUpdateState.Error(error ?: "下载失败，请重试")
+                        onDownloadFailed(error ?: "下载失败，请重试")
                         downloadWorkId = null
                     }
 
                     WorkInfo.State.CANCELLED -> {
+                        _backgroundDownload.value = false
                         _state.value = LiteUpdateState.Idle
                         downloadWorkId = null
                     }
@@ -210,21 +290,22 @@ class LiteUpdateViewModel @Inject constructor(
     }
 
     /**
-     * 取消下载：撤销 WorkManager 任务并复位。lite 无后台下载语义，进度弹窗的
-     * 「取消下载」与「稍后更新」都走这里——只复位状态不撤任务的话，observeProgress
-     * 监听仍在收 RUNNING，Downloading 状态会把进度弹窗再推出来。
+     * 取消下载：撤销 WorkManager 任务并复位。进度窗的「取消下载」走这里；
+     * 「后台下载」只最小化、不撤销（下载继续，见 [minimizeDownload]）。
      */
     fun cancelDownload(workManager: WorkManager) {
         downloadWorkId?.let { id ->
-            runCatching { workManager.cancelWorkById(java.util.UUID.fromString(id)) }
+            runCatching { workManager.cancelWorkById(UUID.fromString(id)) }
                 .onFailure { AppLogger.warn(TAG, "取消下载任务失败：$id", it) }
         }
         downloadWorkId = null
+        _backgroundDownload.value = false
         reset()
     }
 
     /** 复位到 Idle（关闭弹窗/提示后） */
     fun reset() {
+        _backgroundDownload.value = false
         _state.value = LiteUpdateState.Idle
     }
 

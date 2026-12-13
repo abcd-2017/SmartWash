@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- admin 域文案（用户可见文案一律走 strings.xml，规范 §9）。 -->
+<resources>
+    <string name="admin_title">管理小工具</string>
+    <string name="admin_empty_no_permission">暂无可用管理权限，如需使用请联系超级管理员授权</string>
+    <string name="admin_tool_captcha_desc">查询指定手机号当前有效的短信验证码</string>
+    <string name="admin_action_retry">重试</string>
+
+    <string name="admin_captcha_title">验证码查询</string>
+    <string name="admin_captcha_desc">验证码有效期 10 分钟，一次性使用（校验成功后立即销毁）</string>
+    <string name="admin_captcha_phone_hint">请输入11位手机号，支持 +86 前缀</string>
+    <string name="admin_captcha_query">查询验证码</string>
+    <string name="admin_captcha_empty">该手机号暂无有效验证码</string>
+    <string name="admin_captcha_mask">••••••</string>
+    <string name="admin_captcha_reveal">显示</string>
+    <string name="admin_captcha_hide">隐藏</string>
+    <string name="admin_captcha_expired">已过期</string>
+    <string name="admin_captcha_remain_min">剩余 %1$d 分 %2$d 秒</string>
+    <string name="admin_captcha_remain_sec">剩余 %1$d 秒</string>
+    <string name="admin_captcha_security_tip">验证码属敏感信息，请勿截图或转发他人</string>
+
+    <string name="admin_step_up_title">身份验证</string>
+    <string name="admin_step_up_desc">查看短信验证码属高敏操作，请先验证本机账号密码</string>
+    <string name="admin_step_up_password">请输入登录密码</string>
+    <string name="admin_step_up_action">验证并继续</string>
+    <string name="admin_step_up_required">请先完成身份验证</string>
+</resources>

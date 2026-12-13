@@ -1,6 +1,12 @@
 package com.smartwash.lite.ui.setting
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.work.WorkManager
 import com.smartwash.R
@@ -41,14 +48,17 @@ import com.smartwash.common.utils.currentView
 import com.smartwash.common.utils.performHaptic
 import com.smartwash.common.utils.pressable
 import com.smartwash.feature.update.service.ApkInstaller
-import com.smartwash.feature.update.service.InstallRequestResult
 
 /**
  * lite 设置页「检查更新」区块（flavor 源集专属）：行 + 更新流程弹窗。
  *
  * 与 full 的差异：无「自动更新」开关、无启动静默检查、无事件总线——一切由用户点击触发。
- * 行内反馈检查中（副标题原位换 [ButtonSpinner]）；发现新版本弹说明窗（版本 + 更新内容）；
- * 下载中弹进度窗（可取消/稍后）；完成弹「安装包已就位」确认窗；失败弹错误窗（可重试）。
+ * 行内反馈检查中（副标题原位换 [ButtonSpinner]）/下载中（副标题显示进度）；发现新版本弹说明窗
+ * （版本 + 更新内容）；下载中弹进度窗（**防误触**，仅「后台下载」/「取消下载」两个显式动作）；
+ * 完成弹「安装包已就位」确认窗；失败弹错误窗（可重试）。
+ *
+ * 进度保留：下载中「后台下载」只最小化、不撤任务（进度转设置页行内 + 系统通知）；
+ * 再次点「检查更新」若在途任务存在则直接恢复进度，不重新检查/重下。
  *
  * 视觉全部取自清氧令牌（[AppColors] / [AppDimens]）；行高 64dp 与 lite 设置页其他行同口径。
  */
@@ -60,17 +70,33 @@ fun LiteUpdateSection(
     val context = LocalContext.current
     val view = currentView()
     val state by updateViewModel.state.collectAsState()
+    val backgroundDownload by updateViewModel.backgroundDownload.collectAsState()
 
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showDownloadDialog by remember { mutableStateOf(false) }
     var showInstallDialog by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
 
+    // 通知权限：点「立即更新」时若无则申请；未授权也能下载（进度走设置页行内兜底）
+    val hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showUpdateDialog = false
+            updateViewModel.startDownload(workManager)
+        }
+        // 拒绝：不下载，保持说明窗供用户重试或稍后
+    }
+
     // 状态驱动的弹窗切换（副作用出组合期，禁止组合期直接弹）
     LaunchedEffect(state) {
         when (state) {
             is LiteUpdateState.UpdateAvailable -> showUpdateDialog = true
-            is LiteUpdateState.Downloading -> showDownloadDialog = true
+            // 后台下载时隐藏进度窗（进度由行内 + 通知承接），恢复时重新显示
+            is LiteUpdateState.Downloading -> showDownloadDialog = !backgroundDownload
             is LiteUpdateState.Downloaded -> {
                 showDownloadDialog = false
                 showInstallDialog = true
@@ -111,20 +137,28 @@ fun LiteUpdateSection(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // 检查中：副标题原位换 spinner（对齐 full 的 N-08-02 检查反馈）
-            if (state is LiteUpdateState.Checking) {
-                ButtonSpinner(
+            // 副标题：检查中 spinner / 下载中行内进度 / 其余当前版本（对齐 full 检查反馈）
+            when (val s = state) {
+                is LiteUpdateState.Checking -> ButtonSpinner(
                     size = 16.dp,
                     strokeWidth = 2.dp,
                     color = AppColors.colorScheme.textSecondary,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-            } else {
-                Text(
-                    text = stringResource(
-                        R.string.lite_setting_check_update_desc,
-                        updateViewModel.currentVersionName,
-                    ),
+                is LiteUpdateState.Downloading -> Text(
+                    text = if (s.totalBytes > 0) {
+                        "${s.progress}% · ${formatFileSize(s.downloadedBytes)} / ${formatFileSize(s.totalBytes)}"
+                    } else {
+                        "${s.progress}% · ${formatFileSize(s.downloadedBytes)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.colorScheme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                else -> Text(
+                    text = stringResource(R.string.lite_setting_check_update_desc, updateViewModel.currentVersionName),
                     style = MaterialTheme.typography.bodySmall,
                     color = AppColors.colorScheme.textSecondary,
                     maxLines = 1,
@@ -166,8 +200,12 @@ fun LiteUpdateSection(
             confirmText = stringResource(R.string.update_now),
             cancelText = stringResource(R.string.update_later),
             onConfirm = {
-                showUpdateDialog = false
-                updateViewModel.startDownload(workManager)
+                if (hasNotificationPermission) {
+                    showUpdateDialog = false
+                    updateViewModel.startDownload(workManager)
+                } else {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             },
             onDismiss = {
                 showUpdateDialog = false
@@ -178,28 +216,16 @@ fun LiteUpdateSection(
 
     if (showDownloadDialog) {
         val downloading = state as? LiteUpdateState.Downloading
-        AppConfirmDialog(
-            title = stringResource(R.string.downloading_update),
-            message = downloading?.let {
-                if (it.totalBytes > 0) {
-                    stringResource(
-                        R.string.download_progress_format,
-                        formatFileSize(it.downloadedBytes),
-                        formatFileSize(it.totalBytes),
-                    ) + " · ${it.progress}%"
-                } else {
-                    formatFileSize(it.downloadedBytes)
-                }
-            }.orEmpty(),
-            confirmText = stringResource(R.string.cancel_download),
-            cancelText = stringResource(R.string.update_later),
-            onConfirm = {
+        // 防误触进度窗：下载中不可点空白/返回关闭；「后台下载」继续下载，「取消下载」撤销任务
+        LiteDownloadProgressDialog(
+            progress = downloading?.progress ?: 0,
+            downloadedBytes = downloading?.downloadedBytes ?: 0L,
+            totalBytes = downloading?.totalBytes ?: 0L,
+            onBackgroundDownload = {
                 showDownloadDialog = false
-                updateViewModel.cancelDownload(workManager)
+                updateViewModel.minimizeDownload()
             },
-            // 稍后更新：lite 无后台下载语义，同样撤销任务（原实现仅收弹窗，任务继续跑，
-            // 进度监听把 Downloading 状态推回 → 弹窗几秒后复现）
-            onDismiss = {
+            onCancel = {
                 showDownloadDialog = false
                 updateViewModel.cancelDownload(workManager)
             },

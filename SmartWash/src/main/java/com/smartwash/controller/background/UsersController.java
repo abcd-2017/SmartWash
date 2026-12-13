@@ -11,7 +11,10 @@ import com.smartwash.entity.Users;
 import com.smartwash.from.users.AddUserFrom;
 import com.smartwash.from.users.SearchUserFrom;
 import com.smartwash.from.users.UpdateUserFrom;
+import com.smartwash.service.IAdminUsersService;
 import com.smartwash.service.IUsersService;
+import com.smartwash.utils.LoginUser;
+import com.smartwash.utils.SecurityUtil;
 import com.smartwash.vo.users.UserVo;
 import cn.hutool.core.util.DesensitizedUtil;
 import jakarta.validation.Valid;
@@ -27,8 +30,27 @@ import java.util.Objects;
 @RestController
 @RequestMapping("/admin/users")
 public class UsersController {
+    /** 超管角色名（roles 表 role_name）：移动管理授权属提权操作，仅超管可提交 */
+    private static final String ROLE_SUPER_ADMIN = "root";
+
     @Autowired
     private IUsersService usersService;
+    @Autowired
+    private IAdminUsersService adminUsersService;
+    @Autowired
+    private SecurityUtil securityUtil;
+
+    /**
+     * 管理员账号管理门禁：仅超管（roles.role_name=root）可操作。
+     * 与 AdminUsersController 同口径——authorities 仅粗粒度 ROLE_ADMIN，须回查 roles 表业务角色。
+     */
+    private boolean isSuperAdmin() {
+        LoginUser currentUser = (LoginUser) securityUtil.getCurrentUser();
+        if (currentUser == null || currentUser.getUsername() == null) {
+            return false;
+        }
+        return ROLE_SUPER_ADMIN.equals(adminUsersService.getAdminRoleName(currentUser.getUsername()));
+    }
 
     @Operation(summary = "分页查询用户列表", description = "根据条件分页查询用户列表")
     @GetMapping("/all")
@@ -81,7 +103,13 @@ public class UsersController {
             log.warn("更新用户被拒绝：校园卡已绑定其他账号, userId: {}", usersFrom.getUserId());
             return Result.failMsg("该校园卡已绑定账号");
         }
-        usersService.updateUser(usersFrom);
+        // 移动管理授权属提权操作：仅超管可提交，防止普通管理员自助提权
+        if (usersFrom.getMobilePerms() != null && !isSuperAdmin()) {
+            log.warn("更新用户被拒绝：非超管试图变更移动管理授权, userId: {}", usersFrom.getUserId());
+            return Result.failMsg("仅超级管理员可授权移动管理权限");
+        }
+        LoginUser currentUser = (LoginUser) securityUtil.getCurrentUser();
+        usersService.updateUser(usersFrom, currentUser != null ? currentUser.getUserId() : null);
         log.info("更新用户成功, userId: {}", usersFrom.getUserId());
         return Result.ok("修改成功");
     }

@@ -1,0 +1,27 @@
+// :feature:admin:impl —— admin 域实现（脚手架生成，api/impl 拆分）。
+// 包名保持 com.smartwash.feature.admin（与模块路径解耦，同 coupon/points 先例）。
+apply from: "$rootDir/config/android-library.gradle"
+apply from: "$rootDir/config/compose.gradle"
+apply from: "$rootDir/config/hilt.gradle"
+
+android {
+    namespace 'com.smartwash.feature.admin'
+}
+
+dependencies {
+    implementation project(':feature:admin:api')
+
+    implementation project(':common:utils')
+    implementation project(':common:network')
+    implementation project(':common:ui')
+
+    implementation libs.androidx.lifecycle.viewmodel
+    implementation libs.androidx.hilt.navigation.compose
+    implementation libs.androidx.navigation.compose
+    implementation libs.androidx.compose.foundation
+    // 图标（工具行 Lock/ChevronRight；compose convention 只带 core 图标，extended 需显式声明）
+    implementation libs.androidx.material.icons.extended
+    implementation libs.kotlinx.coroutines.android
+
+    testImplementation libs.junit
+}

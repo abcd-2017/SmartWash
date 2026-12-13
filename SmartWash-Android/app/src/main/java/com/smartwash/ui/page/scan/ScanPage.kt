@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -278,13 +277,9 @@ private fun CameraScanContent(
             factory = { previewView },
             modifier = Modifier.fillMaxSize(),
         )
-        ScanOverlay(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = AppDimens.spaceXxl),
-            // colorScheme 为 @Composable getter，须在组合期取（DrawScope 非组合上下文）
-            primaryColor = AppColors.colorScheme.primary,
-        )
+        // 遮罩必须铺满全屏：一旦给 Canvas 加底部 padding，绘制区被压缩后
+        // 取景框中心随之上移，且底部那一条不再画遮罩，露出未压暗的相机原画面
+        ScanOverlay(modifier = Modifier.fillMaxSize())
         Text(
             text = stringResource(R.string.scan_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -318,14 +313,14 @@ private fun analyzeBarcode(
 }
 
 /**
- * 取景叠加层：框外四边压暗 + 取景框描边 + 四角短描线（品牌色）。
+ * 取景叠加层：框外四边压暗 + 取景框圆角描边。
  * 全部绘制在 Canvas，无位图/外部图标依赖。
+ *
+ * 只保留一层取景框：早期实现在圆角白框之上又叠了四段 24dp 品牌色角线，
+ * 角线跨度大于圆角半径，视觉上形成「圆角框外再套一层直角框」的冲突，已移除。
  */
 @Composable
-private fun ScanOverlay(
-    modifier: Modifier = Modifier,
-    primaryColor: Color,
-) {
+private fun ScanOverlay(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val side = SCAN_FRAME_SIZE.toPx()
         val left = (size.width - side) / 2f
@@ -343,21 +338,8 @@ private fun ScanOverlay(
             topLeft = Offset(left, top),
             size = Size(side, side),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(SCAN_FRAME_RADIUS.toPx()),
-            style = Stroke(width = 1.dp.toPx()),
+            style = Stroke(width = 1.5.dp.toPx()),
         )
-
-        // 四角短描线（品牌主色，2.5dp 线宽圆帽；规范 §3.3 品牌强调）
-        val corner = 24.dp.toPx()
-        val stroke = 2.5.dp.toPx()
-        val cap = StrokeCap.Round
-        drawLine(primaryColor, Offset(left, top + corner), Offset(left, top), stroke, cap)
-        drawLine(primaryColor, Offset(left, top), Offset(left + corner, top), stroke, cap)
-        drawLine(primaryColor, Offset(right - corner, top), Offset(right, top), stroke, cap)
-        drawLine(primaryColor, Offset(right, top), Offset(right, top + corner), stroke, cap)
-        drawLine(primaryColor, Offset(left, bottom - corner), Offset(left, bottom), stroke, cap)
-        drawLine(primaryColor, Offset(left, bottom), Offset(left + corner, bottom), stroke, cap)
-        drawLine(primaryColor, Offset(right - corner, bottom), Offset(right, bottom), stroke, cap)
-        drawLine(primaryColor, Offset(right, bottom - corner), Offset(right, bottom), stroke, cap)
     }
 }
 

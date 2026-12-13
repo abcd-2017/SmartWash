@@ -365,15 +365,15 @@ function validLevelData(d){
     }
     if(typeof w.hint!=="string"||!w.hint.trim())return false;
     if(!Array.isArray(w.tiles)||w.tiles.length<w.w.length||w.tiles.length>8)return false;
-    var tc={},ok=0;
+    /* 字块允许重复字：目标词本身可能重复（如「画画」），按词内字计需求 */
+    var need={},cnt={};
+    for(var c2=0;c2<w.w.length;c2++)need[w.w[c2]]=(need[w.w[c2]]||0)+1;
     for(var t=0;t<w.tiles.length;t++){
       var ch=w.tiles[t];
       if(typeof ch!=="string"||ch.length!==1)return false;
-      if(tc[ch])return false;
-      tc[ch]=1;
-      if(w.w.indexOf(ch)>=0)ok++;
+      cnt[ch]=(cnt[ch]||0)+1;
     }
-    if(ok!==w.w.length)return false;   /* 字块必须覆盖目标词全部字 */
+    for(var key in need)if((cnt[key]||0)<need[key])return false;   /* 字块必须逐字覆盖目标词（含重复次数） */
     if(seen[w.w])return false;
     seen[w.w]=1;
   }

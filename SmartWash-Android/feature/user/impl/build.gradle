@@ -103,6 +103,8 @@ dependencies {
     fullImplementation project(':feature:points:api')
     // 站内信域路由常量与服务契约（NoticeRoute/NoticeApi；我的页「消息中心」入口 + 未读角标）
     fullImplementation project(':feature:notice:api')
+    // 移动端管理小工具路由常量（AdminRoute；我的页「管理小工具」入口，full 专属）
+    fullImplementation project(':feature:admin:api')
 
     // 钱包流水分页（TransactionPagingSource + pagingFlow 的 Pager）
     fullImplementation libs.androidx.paging.runtime.ktx
