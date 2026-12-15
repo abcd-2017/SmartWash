@@ -89,8 +89,8 @@
   .scene { display: flex; gap: 0; height: 200px; margin-bottom: 4px; animation: fadein .3s ease-out both; }
   .bank { flex: 1; min-width: 0; position: relative; padding: 30px 5px 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; border-radius: var(--g-radius-inner); background: linear-gradient(180deg, var(--g-tb-bank1), var(--g-tb-bank2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 12px rgba(0,0,0,.10), 0 2px 8px rgba(20,40,30,.06); }
   .bank.torchside { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 12px rgba(0,0,0,.10), 0 0 0 2px var(--g-warning), 0 2px 8px rgba(20,40,30,.06); }
-  .bank.torchside::after { content: ""; position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 10px; background: var(--g-warning); box-shadow: 0 0 8px 3px var(--g-warning); }
-  .banktag { position: absolute; top: 7px; left: 10px; font-size: 12px; color: var(--g-tb-bank2); font-weight: 600; }
+  .bank.torchside::after { content: ""; position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 10px; background: var(--g-warning); box-shadow: 0 0 0 2px var(--g-warning); }
+  .banktag { position: absolute; top: 7px; left: 10px; font-size: 12px; color: var(--g-on-soft); font-weight: 600; }
   :root[data-theme=dark] .banktag { color: var(--g-on-soft); }
   .bridge { width: 118px; position: relative; }
   .bridge .planks { position: absolute; top: 64px; left: 0; right: 0; height: 64px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.35) 0 2px, transparent 2px, transparent calc(100% - 2px), rgba(0,0,0,.22) calc(100% - 2px)), repeating-linear-gradient(90deg, var(--g-tb-plank1) 0 14px, var(--g-tb-plank2) 14px 18px); box-shadow: 0 3px 8px rgba(20,40,30,.20); }
