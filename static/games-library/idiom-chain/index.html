@@ -39,7 +39,7 @@
   .board { background: linear-gradient(160deg, var(--g-ic-paper1), var(--g-ic-paper2)); border: 1px solid var(--g-border); border-radius: var(--g-radius); padding: 10px; margin-bottom: 10px; box-shadow: var(--g-shadow), inset 0 1px 0 var(--g-ic-paper1); }
   .chain { display: flex; flex-wrap: wrap; gap: 6px; max-height: 24vh; overflow-y: auto; padding: 2px; }
   .chip { font-size: 14px; padding: 5px 9px; border-radius: 10px; color: var(--g-ic-ink); background: linear-gradient(180deg, var(--g-ic-paper1), var(--g-ic-paper2)); border: 1px solid var(--g-border); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 1px 2px var(--g-shadow); animation: chipIn .26s ease-out backwards; animation-delay: calc(min(var(--i, 0), 8) * 25ms); }
-  .chip.tail { color: var(--g-on-primary); background: linear-gradient(180deg, var(--g-primary), var(--g-primary-deep)); border-color: transparent; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 5px var(--g-shadow); }
+  .chip.tail { color: var(--g-on-primary); background: var(--g-primary-deep); border-color: transparent; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 5px var(--g-shadow); }
   /* 进度条：内凹轨道 + 品牌绿填充 */
   .progress { height: 10px; margin: 8px 0 2px; border-radius: 10px; background: var(--g-ic-paper2); box-shadow: inset 0 1px 3px rgba(0,0,0,.14); overflow: hidden; }
   .progress-fill { height: 100%; width: 0; border-radius: 10px; background: linear-gradient(180deg, var(--g-primary), var(--g-primary-deep)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); transition: width .2s ease-out; }
@@ -79,7 +79,7 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 5px var(--g-shadow);
     animation: rise .3s ease-out backwards; animation-delay: calc(var(--i, 0) * 30ms);
   }
-  .cand-first { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(0,0,0,.14)), var(--g-ic-seal); color: var(--g-on-primary); font-size: 16px; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px var(--g-shadow); }
+  .cand-first { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(0,0,0,.14)), var(--g-ic-seal); color: var(--g-on-primary); font-size: 16px; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px var(--g-shadow); }
   .cand-rest { font-size: 16px; font-weight: 600; }
   .cand-mask { background: linear-gradient(180deg, var(--g-ic-paper1), var(--g-ic-paper2)); color: var(--g-muted); border: 1px solid var(--g-border); box-shadow: inset 0 1px 2px rgba(0,0,0,.10); }
   .cand-mask .swi { width: 16px; height: 16px; }
@@ -111,7 +111,7 @@
   @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
   @keyframes chipIn { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
   .panel h2 { margin: 0 0 6px; font-size: 18px; }
-  .panel .desc { margin: 0 0 16px; font-size: 14px; color: var(--g-muted); line-height: 1.7; }
+  .panel .desc { margin: 0 0 16px; font-size: 14px; color: var(--g-text); line-height: 1.7; }
   .panel .desc b { color: var(--g-primary-deep); }
   .panel .btn { width: 100%; }
 
