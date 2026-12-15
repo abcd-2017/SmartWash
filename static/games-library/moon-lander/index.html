@@ -26,7 +26,7 @@
   .wrap { width: 100%; max-width: 480px; position: relative; }
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
   .boxes { display: flex; gap: 8px; }
-  .box { background: linear-gradient(180deg,var(--g-primary) 0%,var(--g-btn-primary) 100%); color: var(--g-on-primary); border-radius: 10px; min-width: 86px; padding: 5px 12px; text-align: center; line-height: 1.3; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(20,40,30,.14); animation: rise .38s ease-out both; }
+  .box { background: var(--g-btn-primary); color: var(--g-on-primary); border-radius: 10px; min-width: 86px; padding: 5px 12px; text-align: center; line-height: 1.3; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(20,40,30,.14); animation: rise .38s ease-out both; }
   .box:nth-child(2) { animation-delay: 40ms; }
   .box.alt { background: linear-gradient(180deg,var(--g-surface) 0%,var(--g-surface2) 100%); color: var(--g-text); border: 1px solid var(--g-border); box-shadow: var(--g-shadow); }
   .box .label { display: block; font-size: 12px; }
@@ -87,7 +87,7 @@
     touch-action: none;
     transition: transform .14s ease-out, box-shadow .16s ease-out;
   }
-  .pad.main { background: linear-gradient(180deg,var(--g-primary) 0%,var(--g-btn-primary) 100%); border-color: var(--g-primary); color: var(--g-on-primary); font-size:22px;font-weight:700; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(20,40,30,.16); }
+  .pad.main { background: var(--g-btn-primary); border-color: var(--g-primary); color: var(--g-on-primary); font-size:22px;font-weight:700; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(20,40,30,.16); }
   .pad:active { transform: scale(.96); }
   .pad:focus-visible { outline: 2px solid var(--g-primary); outline-offset: 2px; }
   .toolbar { display: flex; gap: 10px; margin: 10px 0 0; animation: rise .38s ease-out both; animation-delay: 120ms; }

@@ -114,7 +114,7 @@
   .scale.tiltR .panR { transform: translateY(12px); }
   .pan.pL { left: 6%; }
   .pan.pR { right: 6%; }
-  .pan .ptag { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--g-muted); }
+  .pan .ptag { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--g-text); }
   .balls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; animation: rise .38s ease-out both; animation-delay: 120ms; }
   .ball {
     width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--g-border);
@@ -131,7 +131,7 @@
   .ball.guessing { border-style: dashed; }
   .hlist { max-height: 84px; overflow-y: auto; margin: 0 2px 8px; font-size: 12px; color: var(--g-muted); line-height: 1.9; }
   .hlist b { color: var(--g-primary-deep); font-weight: 700; }
-  .go { width: 100%; min-height: 48px; border: 0; border-radius: var(--g-radius-btn); background: linear-gradient(180deg,var(--g-primary),var(--g-btn-primary)); color: var(--g-on-primary); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 3px 10px rgba(20,40,30,.20); font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform .14s ease-out, opacity .16s ease-out; }
+  .go { width: 100%; min-height: 48px; border: 0; border-radius: var(--g-radius-btn); background: var(--g-btn-primary); color: var(--g-on-primary); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 3px 10px rgba(20,40,30,.20); font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform .14s ease-out, opacity .16s ease-out; }
   .go:active { transform: scale(.96); }
   .go[disabled] { opacity: .45; }
   .go.guess { background: var(--g-warning); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
